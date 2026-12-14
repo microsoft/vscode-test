@@ -172,7 +172,6 @@ async function isValidVersion(version: Version, timeout: number) {
  * Adapted from https://github.com/microsoft/TypeScript/issues/29729
  * Since `string | 'foo'` doesn't offer auto completion
  */
-// eslint-disable-next-line @typescript-eslint/ban-types
 type StringLiteralUnion<T extends string> = T | (string & {});
 export type DownloadVersion = StringLiteralUnion<'insiders' | 'stable'>;
 export type DownloadPlatform = StringLiteralUnion<

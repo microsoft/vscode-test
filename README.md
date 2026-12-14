@@ -6,7 +6,7 @@ This module helps you test VS Code extensions. Note that new extensions may want
 
 Supported:
 
-- Node >= 16.x
+- Node >= 24.x
 - Windows >= Windows Server 2012+ / Win10+ (anything with Powershell >= 5.0)
 - macOS
 - Linux
