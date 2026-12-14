@@ -25,6 +25,7 @@ extends:
     cgIgnoreDirectories: sample/.vscode-test
     npmPackages:
       - name: test-electron
+        nodeVersion: 24.x
         ghCreateTag: false
         buildSteps:
           - script: npm ci
@@ -33,13 +34,13 @@ extends:
         testPlatforms:
           - name: Linux
             nodeVersions:
-              - 22.x
+              - 24.x
           - name: MacOS
             nodeVersions:
-              - 22.x
+              - 24.x
           - name: Windows
             nodeVersions:
-              - 22.x
+              - 24.x
 
         testSteps:
           - script: npm ci
@@ -62,11 +63,6 @@ extends:
               echo ">>> Started xvfb"
             displayName: Start xvfb
             condition: eq(variables['Agent.OS'], 'Linux')
-
-          - task: UseNode@1
-            displayName: Switch to Node 22
-            inputs:
-              version: 22.x
 
           - script: cd sample && npm run test
             displayName: Test package
