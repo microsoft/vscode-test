@@ -31,13 +31,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.6.0",
+    "@tsconfig/node24": "^24.0.6",
     "@types/node": "^24",
     "@types/semver": "^7.5.8",
     "eslint": "^10.16.0",
     "husky": "^9.0.11",
     "lint-staged": "^15.2.7",
     "prettier": "^3.3.2",
-    "typescript": "^5.5.3",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
   },
