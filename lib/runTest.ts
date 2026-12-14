@@ -80,6 +80,15 @@ export interface TestOptions extends Partial<DownloadOptions> {
 	 * See `code --help` for possible arguments.
 	 */
 	launchArgs?: string[];
+
+	/**
+	 * Whether to keep workspace trust enabled, for example to test an extension
+	 * in Restricted Mode. If `false`, `--disable-workspace-trust` is passed to
+	 * VS Code.
+	 *
+	 * Defaults to `false`.
+	 */
+	enableWorkspaceTrust?: boolean;
 }
 
 /**
@@ -102,7 +111,7 @@ export async function runTests(options: TestOptions): Promise<number> {
 		'--skip-welcome',
 		'--skip-release-notes',
 		'--no-cached-data',
-		'--disable-workspace-trust',
+		...(options.enableWorkspaceTrust ? [] : ['--disable-workspace-trust']),
 		'--extensionTestsPath=' + options.extensionTestsPath,
 	];
 
