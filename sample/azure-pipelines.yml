@@ -18,7 +18,7 @@ pool:
 steps:
   - task: UseNode@1
     inputs:
-      version: '22.x'
+      version: '24.x'
     displayName: 'Install Node.js'
 
   - bash: |
