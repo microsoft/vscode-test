@@ -1,9 +1,18 @@
 {
-	"extends": "@tsconfig/node24/tsconfig.json",
 	"compilerOptions": {
+		"target": "ES2024",
+		"module": "Node16",
+		"lib": ["ES2024"],
 		"outDir": "out",
+		"moduleResolution": "Node16",
 		"declaration": true,
-		"noUnusedLocals": true
+		"strict": true,
+		"noImplicitAny": true,
+		"noImplicitThis": true,
+		"noUnusedLocals": true,
+		"alwaysStrict": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true
 	},
 	"include": ["lib"],
 	"exclude": ["node_modules"]
