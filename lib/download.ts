@@ -8,8 +8,8 @@ import * as fs from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import * as semver from 'semver';
-import { pipeline } from 'stream';
-import { promisify } from 'util';
+import { buffer } from 'node:stream/consumers';
+import { pipeline } from 'node:stream/promises';
 import { makeConsoleReporter, ProgressReporter, ProgressReportStage } from './progress.js';
 import * as request from './request';
 import {
@@ -24,14 +24,12 @@ import {
 	isPlatformServer,
 	isSubdirectory,
 	onceWithoutRejections,
-	streamToBuffer,
 	systemDefaultPlatform,
 	validateStream,
 	Version,
 } from './util';
 
 const extensionRoot = process.cwd();
-const pipelineAsync = promisify(pipeline);
 
 const vscodeStableReleasesAPI = `https://update.code.visualstudio.com/api/releases/stable`;
 const vscodeInsiderReleasesAPI = `https://update.code.visualstudio.com/api/releases/insider`;
@@ -269,9 +267,7 @@ function getFilename(contentDisposition: string) {
  * `'insiders'` for downloading latest Insiders.
  */
 async function downloadVSCodeArchive(options: DownloadOptions): Promise<IDownload> {
-	if (!fs.existsSync(options.cachePath)) {
-		fs.mkdirSync(options.cachePath);
-	}
+	await fs.promises.mkdir(options.cachePath, { recursive: true });
 
 	const timeout = options.timeout!;
 	const version = Version.parse(options.version);
@@ -366,10 +362,10 @@ async function unzipVSCode(
 			// Instead, use jszip. It's well-used and actually 8x faster than
 			// Expand-Archive on my machine.
 			if (process.platform === 'win32') {
-				const [buffer, JSZip] = await Promise.all([streamToBuffer(stream), import('jszip')]);
+				const [zipBuffer, JSZip] = await Promise.all([buffer(stream), import('jszip')]);
 				await checksum;
 
-				const content = await JSZip.default.loadAsync(buffer);
+				const content = await JSZip.default.loadAsync(zipBuffer);
 				// extract file with jszip
 				for (const filename of Object.keys(content.files)) {
 					const file = content.files[filename];
@@ -387,11 +383,11 @@ async function unzipVSCode(
 					}
 
 					await fs.promises.mkdir(path.dirname(filepath), { recursive: true });
-					await pipelineAsync(file.nodeStream(), fs.createWriteStream(filepath));
+					await pipeline(file.nodeStream(), fs.createWriteStream(filepath));
 				}
 			} else {
 				// darwin or *nix sync
-				await pipelineAsync(stream, fs.createWriteStream(stagingFile));
+				await pipeline(stream, fs.createWriteStream(stagingFile));
 				await checksum;
 
 				// unzip does not create intermediate directories when using -d
@@ -416,10 +412,10 @@ async function unzipVSCode(
 	} else {
 		const stripComponents = isPlatformCLI(platform) ? 0 : 1;
 
-		// tar does not create extractDir by default
-		if (!fs.existsSync(extractDir)) {
-			fs.mkdirSync(extractDir);
-		}
+		// tar does not create extractDir by default. Keep this sync: validateStream()
+		// has already started the stream flowing, so chunks emitted during an await
+		// would never reach tar.
+		fs.mkdirSync(extractDir, { recursive: true });
 
 		// The CLI is a singular binary that doesn't have a wrapper component to remove
 		await spawnDecompressorChild(

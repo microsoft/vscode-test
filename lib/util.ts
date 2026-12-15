@@ -5,12 +5,12 @@
 
 import { ChildProcess, SpawnOptions, spawn } from 'child_process';
 import { createHash } from 'crypto';
+import { once } from 'node:events';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { HttpProxyAgent } from 'http-proxy-agent';
 import * as https from 'https';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as path from 'path';
-import { URL } from 'url';
 import { DownloadOptions, DownloadPlatform, defaultCachePath, downloadAndUnzipVSCode } from './download';
 import * as request from './request';
 import { TestOptions } from './runTest';
@@ -518,15 +518,6 @@ export function validateStream(readable: NodeJS.ReadableStream, length: number, 
 	});
 }
 
-/** Gets a Buffer from a Node.js stream */
-export function streamToBuffer(readable: NodeJS.ReadableStream) {
-	return new Promise<Buffer>((resolve, reject) => {
-		const chunks: Buffer[] = [];
-		readable.on('data', (chunk) => chunks.push(chunk));
-		readable.on('error', reject);
-		readable.on('end', () => resolve(Buffer.concat(chunks)));
-	});
-}
 /** Gets whether child is a subdirectory of the parent */
 export function isSubdirectory(parent: string, child: string) {
 	const relative = path.relative(parent, child);
@@ -551,7 +542,7 @@ export function onceWithoutRejections<T, Args extends unknown[]>(fn: (...args: A
 	};
 }
 
-export function killTree(processId: number, force: boolean) {
+export async function killTree(processId: number, force: boolean) {
 	let cp: ChildProcess;
 
 	if (process.platform === 'win32') {
@@ -571,7 +562,5 @@ export function killTree(processId: number, force: boolean) {
 		});
 	}
 
-	return new Promise<void>((resolve, reject) => {
-		cp.on('error', reject).on('exit', resolve);
-	});
+	await once(cp, 'exit');
 }
