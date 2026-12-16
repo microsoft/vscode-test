@@ -7,9 +7,7 @@ import { ChildProcess, SpawnOptions, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { once } from 'node:events';
 import { existsSync, readFileSync, readdirSync } from 'fs';
-import { HttpProxyAgent } from 'http-proxy-agent';
 import * as https from 'https';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as path from 'path';
 import { DownloadOptions, DownloadPlatform, defaultCachePath, downloadAndUnzipVSCode } from './download';
 import * as request from './request';
@@ -103,24 +101,17 @@ export function getVSCodeDownloadUrl(version: Version, platform: string) {
 	}
 }
 
-let PROXY_AGENT: HttpProxyAgent<string> | undefined = undefined;
-let HTTPS_PROXY_AGENT: HttpsProxyAgent<string> | undefined = undefined;
-
-if (process.env.npm_config_proxy) {
-	PROXY_AGENT = new HttpProxyAgent(process.env.npm_config_proxy);
-	HTTPS_PROXY_AGENT = new HttpsProxyAgent(process.env.npm_config_proxy);
+const HTTPS_PROXY = process.env.npm_config_https_proxy || process.env.npm_config_proxy;
+if (HTTPS_PROXY && !HTTPS_PROXY.startsWith('http://') && !HTTPS_PROXY.startsWith('https://')) {
+	throw new Error('Invalid proxy URL in npm "https-proxy" or "proxy" config');
 }
-if (process.env.npm_config_https_proxy) {
-	HTTPS_PROXY_AGENT = new HttpsProxyAgent(process.env.npm_config_https_proxy);
-}
+// npm joins repeated config values with a blank line.
+const NO_PROXY = process.env.npm_config_noproxy?.replaceAll('\n\n', ',');
+const HTTPS_PROXY_AGENT = HTTPS_PROXY ? new https.Agent({ proxyEnv: { HTTPS_PROXY, NO_PROXY } }) : undefined;
 
 export function urlToOptions(url: string): https.RequestOptions {
 	const parsed = new URL(url);
 	const options: https.RequestOptions = {};
-	if (PROXY_AGENT && parsed.protocol.startsWith('http:')) {
-		options.agent = PROXY_AGENT;
-	}
-
 	if (HTTPS_PROXY_AGENT && parsed.protocol.startsWith('https:')) {
 		options.agent = HTTPS_PROXY_AGENT;
 	}
