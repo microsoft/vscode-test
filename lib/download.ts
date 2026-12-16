@@ -559,10 +559,10 @@ export async function download(options: Partial<DownloadOptions> = {}): Promise<
 			});
 			break;
 		} catch (error) {
-			if (i++ < DOWNLOAD_ATTEMPTS) {
+			if (i + 1 < DOWNLOAD_ATTEMPTS) {
 				reporter.report({
 					stage: ProgressReportStage.Retrying,
-					attempt: i,
+					attempt: i + 2,
 					error: error as Error,
 					totalAttempts: DOWNLOAD_ATTEMPTS,
 				});
