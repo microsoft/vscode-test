@@ -20,11 +20,9 @@
   },
   "main": "./out/index.js",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.5"
   },
   "dependencies": {
-    "http-proxy-agent": "^7.0.2",
-    "https-proxy-agent": "^7.0.5",
     "jszip": "^3.10.1",
     "ora": "^8.1.0",
     "semver": "^7.6.2"

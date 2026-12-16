@@ -4,9 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { promises as fs } from 'fs';
+import * as http from 'http';
+import * as https from 'https';
+import * as net from 'net';
+import { once } from 'node:events';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SilentReporter } from './progress.js';
 import {
 	downloadDirToExecutablePath,
@@ -211,5 +215,134 @@ describe('downloadDirToExecutablePath (darwin)', () => {
 		expect(downloadDirToExecutablePath(dir, 'win32-x64-archive')).to.equal(join(dir, 'Code.exe'));
 		expect(insidersDownloadDirToExecutablePath(dir, 'linux-x64')).to.equal(join(dir, 'code-insiders'));
 		expect(insidersDownloadDirToExecutablePath(dir, 'win32-x64-archive')).to.equal(join(dir, 'Code - Insiders.exe'));
+	});
+});
+
+describe('urlToOptions proxy support', () => {
+	let servers: net.Server[];
+	let targetUrl: string;
+	let targetConnections: number;
+
+	const listen = async (server: net.Server) => {
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		return (server.address() as net.AddressInfo).port;
+	};
+
+	/** Starts a proxy that records each CONNECT target and then drops the connection. */
+	const startProxy = async () => {
+		const connects: string[] = [];
+		const server = http.createServer().on('connect', (req, socket) => {
+			connects.push(req.url!);
+			socket.destroy();
+		});
+		servers.push(server);
+		const port = await listen(server);
+		return { url: `http://127.0.0.1:${port}`, connects };
+	};
+
+	/** Loads a fresh copy of util so its proxy agent is built from the current env. */
+	const loadUrlToOptions = async (env: Record<string, string | undefined>) => {
+		for (const name of ['npm_config_proxy', 'npm_config_https_proxy', 'npm_config_noproxy']) {
+			vi.stubEnv(name, env[name]);
+		}
+		vi.resetModules();
+		return (await import('./util.js')).urlToOptions;
+	};
+
+	const requestError = (urlToOptions: (url: string) => https.RequestOptions) =>
+		new Promise<NodeJS.ErrnoException>((resolve, reject) => {
+			https
+				.get(targetUrl, urlToOptions(targetUrl), (res) => {
+					res.resume();
+					reject(new Error(`unexpected response ${res.statusCode}`));
+				})
+				.on('error', resolve);
+		});
+
+	beforeEach(async () => {
+		servers = [];
+		targetConnections = 0;
+		// Counts direct connections and drops them, so a direct request fails.
+		const target = net.createServer((socket) => {
+			targetConnections++;
+			socket.destroy();
+		});
+		servers.push(target);
+		const port = await listen(target);
+		targetUrl = `https://127.0.0.1:${port}/`;
+	});
+
+	afterEach(async () => {
+		vi.unstubAllEnvs();
+		vi.resetModules();
+		await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+	});
+
+	test('uses no agent when no proxy is configured', async () => {
+		const urlToOptions = await loadUrlToOptions({});
+		expect(urlToOptions(targetUrl).agent).toBeUndefined();
+	});
+
+	test('tunnels https requests through npm_config_proxy', async () => {
+		const proxy = await startProxy();
+		const urlToOptions = await loadUrlToOptions({ npm_config_proxy: proxy.url });
+		await requestError(urlToOptions);
+		expect(proxy.connects).to.deep.equal([new URL(targetUrl).host]);
+	});
+
+	test('tunnels https requests through an https:// proxy', async () => {
+		let proxyConnections = 0;
+		const proxy = net.createServer((socket) => {
+			proxyConnections++;
+			socket.destroy();
+		});
+		servers.push(proxy);
+		const port = await listen(proxy);
+		const urlToOptions = await loadUrlToOptions({ npm_config_proxy: `https://127.0.0.1:${port}` });
+		await requestError(urlToOptions);
+		expect(proxyConnections).to.equal(1);
+		expect(targetConnections).to.equal(0);
+	});
+
+	test('prefers npm_config_https_proxy over npm_config_proxy', async () => {
+		const proxy = await startProxy();
+		const httpsProxy = await startProxy();
+		const urlToOptions = await loadUrlToOptions({
+			npm_config_proxy: proxy.url,
+			npm_config_https_proxy: httpsProxy.url,
+		});
+		await requestError(urlToOptions);
+		expect(proxy.connects).to.deep.equal([]);
+		expect(httpsProxy.connects).to.deep.equal([new URL(targetUrl).host]);
+	});
+
+	test.each([
+		'not a url',
+		'localhost:8080',
+		'socks5://127.0.0.1:1080',
+		'HTTP://127.0.0.1:8080',
+		'http:/127.0.0.1:8080',
+	])('throws on proxy URL %s, which Node ignores', async (proxyUrl) => {
+		await expect(loadUrlToOptions({ npm_config_proxy: proxyUrl })).rejects.toThrow('Invalid proxy URL');
+	});
+
+	test('connects directly to hosts matching npm_config_noproxy', async () => {
+		const proxy = await startProxy();
+		const urlToOptions = await loadUrlToOptions({ npm_config_proxy: proxy.url, npm_config_noproxy: '127.0.0.1' });
+		await requestError(urlToOptions);
+		expect(targetConnections).to.equal(1);
+		expect(proxy.connects).to.deep.equal([]);
+	});
+
+	test('connects directly to hosts in a list-form npm_config_noproxy', async () => {
+		const proxy = await startProxy();
+		const urlToOptions = await loadUrlToOptions({
+			npm_config_proxy: proxy.url,
+			npm_config_noproxy: 'example.invalid\n\n127.0.0.1',
+		});
+		await requestError(urlToOptions);
+		expect(targetConnections).to.equal(1);
+		expect(proxy.connects).to.deep.equal([]);
 	});
 });
