@@ -200,7 +200,7 @@ export interface DownloadOptions {
 	 * 	- `darwin-arm64`
 	 * 	- `linux-x64`
 	 * 	- `linux-arm64`
-	 * 	- `linux-armhf`
+	 * 	- `linux-armhf` (VS Code 1.150 and earlier only)
 	 */
 	platform: DownloadPlatform;
 

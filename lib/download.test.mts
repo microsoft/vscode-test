@@ -19,7 +19,6 @@ const platforms = [
 	'win32-arm64-archive',
 	'linux-x64',
 	'linux-arm64',
-	'linux-armhf',
 
 	'cli-linux-x64',
 	'cli-win32-x64',
