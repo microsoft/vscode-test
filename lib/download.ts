@@ -276,11 +276,11 @@ async function downloadVSCodeArchive(options: DownloadOptions): Promise<IDownloa
 	options.reporter?.report({ stage: ProgressReportStage.ResolvingCDNLocation, url: downloadUrl });
 	const res = await request.getStream(downloadUrl, timeout);
 	if (res.statusCode !== 302) {
-		throw 'Failed to get VS Code archive location';
+		throw new Error(`Failed to get VS Code archive location from ${downloadUrl}: status ${res.statusCode}`);
 	}
 	const url = res.headers.location;
 	if (!url) {
-		throw 'Failed to get VS Code archive location';
+		throw new Error(`Failed to get VS Code archive location from ${downloadUrl}: no Location header`);
 	}
 
 	const contentSHA256 = res.headers['x-sha256'] as string | undefined;
