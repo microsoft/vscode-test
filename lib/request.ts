@@ -30,7 +30,9 @@ export async function getJSON<T>(api: string, timeout: number): Promise<T> {
 		const req = https
 			.get(api, urlToOptions(api), (res) => {
 				if (res.statusCode !== 200) {
-					reject('Failed to get JSON');
+					res.resume();
+					reject(new Error(`Failed to get JSON from ${api}: status ${res.statusCode}`));
+					return;
 				}
 
 				let data = '';
