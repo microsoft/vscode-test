@@ -497,8 +497,8 @@ export async function download(options: Partial<DownloadOptions> = {}): Promise<
 
 			const { version: latestHash, timestamp: latestTimestamp } =
 				version.id === 'insiders' // not qualified with a date
-					? await getLatestInsidersMetadata(systemDefaultPlatform, version.isReleased)
-					: await getInsidersVersionMetadata(systemDefaultPlatform, version.id, version.isReleased);
+					? await getLatestInsidersMetadata(platform, version.isReleased)
+					: await getInsidersVersionMetadata(platform, version.id, version.isReleased);
 
 			const { version: currentHash, date: currentDate } = insidersDownloadDirMetadata(
 				downloadedPath,
